@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>BayarKita — Bayar Tagihan &amp; Isi Pulsa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --ink:#0B1F1C;
+  --teal-900:#0B3B32;
+  --teal-700:#0F6B5C;
+  --teal-500:#189B82;
+  --mint-100:#E7F3EE;
+  --mint-50:#F4FAF8;
+  --paper:#FBFAF6;
+  --amber:#F2B84B;
+  --amber-dark:#D99A2B;
+  --red:#D64545;
+  --line:#DCE7E3;
+  --muted:#5C7C74;
+  --white:#FFFFFF;
+  --radius-lg:22px;
+  --radius-md:14px;
+  --radius-sm:9px;
+  --shadow-card:0 8px 24px rgba(11,31,28,0.08);
+  --shadow-pop:0 20px 48px rgba(11,31,28,0.24);
+  --font-display:'Plus Jakarta Sans', sans-serif;
+  --font-body:'Inter', sans-serif;
+  --font-mono:'JetBrains Mono', monospace;
+}
+[data-theme="dark"]{
+  --ink:#EAF3F0;
+  --teal-900:#08211B;
+  --teal-700:#12594C;
+  --teal-500:#22A88C;
+  --mint-100:#12312A;
+  --mint-50:#0E241F;
+  --paper:#0C201B;
+  --line:#1D3A33;
+  --muted:#7FA79C;
+  --white:#102621;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--font-body);
+  color:var(--ink);
+  background:radial-gradient(1200px 800px at 15% -10%, #123D34 0%, #0B1F1C 55%, #060F0D 100%);
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:32px 16px;
+  transition:background .3s ease;
+}
+body.light-bg{background:#0B1F1C;}
+h1,h2,h3,h4{font-family:var(--font-display); margin:0;}
+p{margin:0;}
+button{font-family:var(--font-body); cursor:pointer;}
+::selection{background:var(--amber); color:var(--ink);}
+
+/* ===== Device frame (desktop signature element) ===== */
+.device-shell{
+  position:relative;
+  width:390px;
+  height:844px;
+  border-radius:52px;
+  background:linear-gradient(160deg,#1c2b28,#050b09);
+  padding:14px;
+  box-shadow:var(--shadow-pop), 0 0 0 2px rgba(255,255,255,0.04) inset;
+}
+.device-shell::before{
+  content:"";
+  position:absolute; top:0; bottom:0; left:-3px;
+  width:3px; border-radius:3px 0 0 3px;
+  background:#2b3d39;
+}
+.device-notch{
+  position:absolute; top:14px; left:50%; transform:translateX(-50%);
+  width:120px; height:26px; background:#050b09; border-radius:0 0 18px 18px; z-index:40;
+}
+.device-notch::after{
+  content:""; position:absolute; right:16px; top:9px; width:8px; height:8px; border-radius:50%;
+  background:#132a25;
+}
+.app-screen{
+  position:relative;
+  width:100%; height:100%;
+  background:var(--paper);
+  border-radius:38px;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  box-shadow:0 0 0 1px rgba(255,255,255,0.03) inset;
+}
+
+/* ===== Status bar ===== */
+.statusbar{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:16px 26px 4px; font-family:var(--font-mono); font-size:13px; font-weight:600; color:var(--ink);
+  flex-shrink:0;
+}
+.statusbar .icons{display:flex; gap:6px; align-items:center; font-size:13px;}
+
+/* ===== Scroll area ===== */
+.app-body{
+  flex:1;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:2px 18px 100px;
+  scrollbar-width:none;
+}
+.app-body::-webkit-scrollbar{display:none;}
+
+.view{display:none; animation:fadeUp .35s ease;}
+.view.active{display:block;}
+@keyframes fadeUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+/* ===== Header / greeting ===== */
+.topbar{display:flex; align-items:center; justify-content:space-between; padding:8px 0 14px;}
+.greeting-name{font-family:var(--font-display); font-size:19px; font-weight:700;}
+.greeting-sub{font-size:12.5px; color:var(--muted); margin-top:2px;}
+.avatar-wrap{display:flex; align-items:center; gap:10px;}
+.icon-btn{
+  width:38px; height:38px; border-radius:50%; border:1px solid var(--line); background:var(--white);
+  display:flex; align-items:center; justify-content:center; color:var(--teal-700); font-size:15px;
+}
+.avatar{
+  width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,var(--teal-500),var(--teal-900));
+  display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-family:var(--font-display); font-size:15px;
+}
+
+/* ===== Balance card ===== */
+.balance-card{
+  background:linear-gradient(135deg, var(--teal-700) 0%, var(--teal-900) 100%);
+  border-radius:var(--radius-lg);
+  padding:22px 22px 20px;
+  color:#fff;
+  position:relative;
+  overflow:hidden;
+  box-shadow:var(--shadow-card);
+}
+.balance-card::after{
+  content:""; position:absolute; right:-40px; top:-50px; width:160px; height:160px; border-radius:50%;
+  background:radial-gradient(circle, rgba(242,184,75,0.28), transparent 70%);
+}
+.balance-label{font-size:12px; opacity:.8; letter-spacing:.3px;}
+.balance-amount{font-family:var(--font-mono); font-size:28px; font-weight:700; margin-top:6px; letter-spacing:.3px;}
+.balance-actions{display:flex; gap:10px; margin-top:16px;}
+.chip-btn{
+  flex:1; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.25); color:#fff;
+  border-radius:12px; padding:9px 8px; font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;
+}
+.chip-btn i{font-size:12px;}
+
+/* ===== Section title ===== */
+.section-title{display:flex; align-items:center; justify-content:space-between; margin:22px 0 12px;}
+.section-title h3{font-size:15px; font-weight:700;}
+.section-title span{font-size:12px; color:var(--teal-500); font-weight:600;}
+
+/* ===== Quick grid ===== */
+.quick-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px;}
+.quick-item{
+  background:var(--white); border:1px solid var(--line); border-radius:16px; padding:12px 6px;
+  display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center;
+}
+.quick-item .qi-ic{
+  width:42px; height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center; font-size:17px; color:#fff;
+}
+.quick-item span{font-size:10.5px; font-weight:600; color:var(--ink); line-height:1.2;}
+
+/* ===== Promo banner ===== */
+.promo-banner{
+  margin-top:18px; border-radius:18px; padding:18px; color:#fff; position:relative; overflow:hidden;
+  background:linear-gradient(120deg,#F2B84B, #D96B2B);
+}
+.promo-banner h4{font-size:15px; font-weight:800;}
+.promo-banner p{font-size:11.5px; margin-top:4px; opacity:.92; max-width:70%;}
+.promo-banner i{position:absolute; right:14px; bottom:10px; font-size:46px; opacity:.25;}
+
+/* ===== Cards / list rows ===== */
+.card{background:var(--white); border:1px solid var(--line); border-radius:var(--radius-md); padding:16px;}
+.card + .card{margin-top:10px;}
+.row-list-item{
+  display:flex; align-items:center; gap:12px; background:var(--white); border:1px solid var(--line);
+  border-radius:14px; padding:12px 14px; margin-bottom:10px;
+}
+.row-ic{width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:15px; flex-shrink:0;}
+.row-main{flex:1; min-width:0;}
+.row-title{font-size:13.5px; font-weight:700;}
+.row-sub{font-size:11.5px; color:var(--muted); margin-top:2px;}
+.row-amt{font-family:var(--font-mono); font-size:13px; font-weight:700; text-align:right;}
+.status-pill{font-size:9.5px; font-weight:700; padding:3px 8px; border-radius:99px; display:inline-block; margin-top:3px;}
+.status-lunas{background:#DCF3E7; color:#1D8348;}
+.status-belum{background:#FBE7E7; color:#B33030;}
+.status-success{background:#DCF3E7; color:#1D8348;}
+.status-pending{background:#FDF1DC; color:#B3791F;}
+
+/* ===== Category chips ===== */
+.chip-row{display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:16px; scrollbar-width:none;}
+.chip-row::-webkit-scrollbar{display:none;}
+.cat-chip{
+  flex-shrink:0; padding:9px 15px; border-radius:99px; border:1px solid var(--line); background:var(--white);
+  font-size:12.5px; font-weight:600; color:var(--muted); display:flex; align-items:center; gap:6px;
+}
+.cat-chip.active{background:var(--teal-700); border-color:var(--teal-700); color:#fff;}
+
+/* ===== Forms ===== */
+.field{margin-bottom:14px;}
+.field label{font-size:12px; font-weight:700; color:var(--ink); display:block; margin-bottom:6px;}
+.field input, .field select{
+  width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); font-size:13.5px;
+  font-family:var(--font-mono); background:var(--white); color:var(--ink); outline:none; transition:border-color .15s;
+}
+.field input:focus, .field select:focus{border-color:var(--teal-500);}
+.field .err-msg{font-size:11px; color:var(--red); margin-top:6px; display:none; font-weight:600;}
+.field.error input{border-color:var(--red);}
+.field.error .err-msg{display:block;}
+.field .hint{font-size:11px; color:var(--muted); margin-top:6px;}
+
+.btn{
+  width:100%; padding:14px; border-radius:14px; border:none; font-size:14px; font-weight:700;
+  display:flex; align-items:center; justify-content:center; gap:8px; transition:transform .1s, opacity .15s;
+}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:var(--teal-700); color:#fff;}
+.btn-primary:disabled{opacity:.45;}
+.btn-amber{background:var(--amber); color:var(--ink);}
+.btn-outline{background:transparent; border:1.5px solid var(--line); color:var(--ink);}
+.btn-danger-outline{background:transparent; border:1.5px solid var(--red); color:var(--red);}
+.btn-sm{padding:9px 14px; font-size:12px; width:auto;}
+
+/* ===== Bill result ===== */
+.bill-result{
+  border-radius:var(--radius-md); border:1.5px dashed var(--teal-500); background:var(--mint-100);
+  padding:16px; margin-bottom:16px;
+}
+.bill-result-row{display:flex; justify-content:space-between; font-size:12.5px; padding:5px 0; color:var(--ink);}
+.bill-result-row.total{border-top:1px dashed var(--teal-500); margin-top:6px; padding-top:10px; font-weight:800; font-size:14px;}
+.bill-result-row .lbl{color:var(--muted);}
+
+/* ===== Payment method tabs ===== */
+.method-tabs{display:flex; gap:8px; margin-bottom:14px;}
+.method-tab{
+  flex:1; text-align:center; padding:11px 6px; border-radius:12px; border:1.5px solid var(--line);
+  background:var(--white); font-size:11.5px; font-weight:700; color:var(--muted);
+}
+.method-tab.active{border-color:var(--teal-700); background:var(--teal-700); color:#fff;}
+.method-tab i{display:block; font-size:16px; margin-bottom:4px;}
+.method-panel{display:none;}
+.method-panel.active{display:block;}
+
+.va-box{background:var(--mint-100); border-radius:12px; padding:14px; text-align:center; margin-bottom:12px;}
+.va-num{font-family:var(--font-mono); font-size:19px; font-weight:800; letter-spacing:1px; margin:6px 0;}
+.bank-select-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+.bank-pill{padding:8px 12px; border:1.5px solid var(--line); border-radius:10px; font-size:11.5px; font-weight:700; color:var(--ink);}
+.bank-pill.active{border-color:var(--amber-dark); background:#FDF1DC;}
+
+.qr-wrap{display:flex; flex-direction:column; align-items:center; padding:10px 0 6px;}
+#qrcodeBox{background:#fff; padding:10px; border-radius:10px; border:1px solid var(--line);}
+.qr-timer{font-family:var(--font-mono); font-size:13px; font-weight:700; color:var(--red); margin-top:10px;}
+
+.teller-loc{display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:12px;}
+.teller-loc:last-child{border-bottom:none;}
+.teller-loc i{color:var(--teal-500); margin-top:2px;}
+
+/* ===== SPP checklist ===== */
+.spp-item{display:flex; align-items:center; gap:12px; background:var(--white); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px;}
+.spp-item.paid{opacity:.55;}
+.spp-check{width:20px; height:20px; border-radius:6px; border:2px solid var(--teal-500); flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px;}
+.spp-check.checked{background:var(--teal-500);}
+.spp-summary-bar{
+  position:sticky; bottom:0; background:var(--white); border-top:1px solid var(--line); padding:14px 0 4px; margin-top:6px;
+}
+
+/* ===== Provider grid (pulsa) ===== */
+.provider-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px;}
+.provider-card{
+  background:var(--white); border:2px solid var(--line); border-radius:14px; padding:12px 6px; text-align:center;
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+}
+.provider-card.active{border-color:var(--teal-700); background:var(--mint-100);}
+.provider-logo{width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:13px; font-family:var(--font-display);}
+.provider-card span{font-size:10px; font-weight:700;}
+.nominal-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:6px;}
+.nominal-item{border:1.5px solid var(--line); border-radius:12px; padding:10px 4px; text-align:center; font-size:12px; font-weight:700; background:var(--white);}
+.nominal-item.active{border-color:var(--teal-700); background:var(--teal-700); color:#fff;}
+.tab-toggle{display:flex; background:var(--mint-100); border-radius:12px; padding:4px; margin-bottom:14px;}
+.tab-toggle-item{flex:1; text-align:center; padding:8px; border-radius:9px; font-size:12px; font-weight:700; color:var(--muted);}
+.tab-toggle-item.active{background:var(--white); color:var(--teal-700); box-shadow:var(--shadow-card);}
+.paket-item{display:flex; justify-content:space-between; align-items:center; border:1.5px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px;}
+.paket-item.active{border-color:var(--teal-700); background:var(--mint-100);}
+
+/* ===== History filters ===== */
+.filter-row{display:flex; gap:8px; margin-bottom:14px;}
+.filter-row select{flex:1; padding:9px 10px; border-radius:10px; border:1.5px solid var(--line); font-size:12px; font-family:var(--font-body); background:var(--white); color:var(--ink);}
+.empty-state{text-align:center; padding:50px 20px; color:var(--muted);}
+.empty-state i{font-size:38px; color:var(--line); margin-bottom:12px;}
+.empty-state p{font-size:12.5px;}
+
+/* ===== Bottom nav ===== */
+.bottom-nav{
+  position:absolute; bottom:0; left:0; right:0; background:var(--white); border-top:1px solid var(--line);
+  display:flex; padding:8px 6px 16px; z-index:30;
+}
+.nav-item{flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0; color:var(--muted); border:none; background:none;}
+.nav-item i{font-size:17px;}
+.nav-item span{font-size:9.5px; font-weight:700;}
+.nav-item.active{color:var(--teal-700);}
+
+/* ===== Toast ===== */
+.toast-stack{position:absolute; top:14px; left:16px; right:16px; z-index:80; display:flex; flex-direction:column; gap:8px; pointer-events:none;}
+.toast{
+  background:var(--ink); color:var(--paper); padding:11px 14px; border-radius:12px; font-size:12px; font-weight:600;
+  display:flex; align-items:center; gap:9px; box-shadow:0 10px 24px rgba(0,0,0,0.25);
+  transform:translateY(-14px); opacity:0; transition:all .25s ease;
+}
+.toast.show{transform:translateY(0); opacity:1;}
+.toast.success i{color:#4ADE80;}
+.toast.error i{color:#F87171;}
+.toast.info i{color:#60A5FA;}
+
+/* ===== Modal ===== */
+.modal-overlay{
+  position:absolute; inset:0; background:rgba(6,15,13,0.55); z-index:70; display:none; align-items:flex-end; justify-content:center;
+  backdrop-filter:blur(2px);
+}
+.modal-overlay.show{display:flex;}
+.modal-sheet{
+  background:var(--white); width:100%; border-radius:26px 26px 0 0; padding:22px 20px 26px; max-height:88%; overflow-y:auto;
+  animation:slideUp .3s ease;
+}
+@keyframes slideUp{from{transform:translateY(40px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+.modal-handle{width:38px; height:4px; background:var(--line); border-radius:99px; margin:0 auto 16px;}
+.modal-title{font-size:16px; font-weight:800; text-align:center; margin-bottom:4px;}
+.modal-sub{font-size:11.5px; color:var(--muted); text-align:center; margin-bottom:16px;}
+
+/* ===== Loading overlay ===== */
+.loading-overlay{
+  position:absolute; inset:0; background:rgba(251,250,246,0.92); z-index:90; display:none; flex-direction:column;
+  align-items:center; justify-content:center; gap:16px;
+}
+[data-theme="dark"] .loading-overlay{background:rgba(12,32,27,0.94);}
+.loading-overlay.show{display:flex;}
+.spinner{width:44px; height:44px; border-radius:50%; border:4px solid var(--mint-100); border-top-color:var(--teal-700); animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-overlay p{font-size:13px; font-weight:600; color:var(--ink);}
+
+/* ===== Receipt ===== */
+.receipt{background:var(--paper); border-radius:16px; position:relative; padding:22px 18px; font-family:var(--font-mono);}
+.receipt-brand{text-align:center; margin-bottom:6px;}
+.receipt-brand h4{font-size:15px; font-weight:800; color:var(--teal-700);}
+.receipt-brand span{font-size:10px; color:var(--muted);}
+.receipt-status{display:flex; flex-direction:column; align-items:center; gap:6px; margin:14px 0 16px;}
+.receipt-status .check-circ{width:52px; height:52px; border-radius:50%; background:#1D8348; color:#fff; display:flex; align-items:center; justify-content:center; font-size:22px;}
+.receipt-status strong{font-size:14px; font-family:var(--font-display);}
+.receipt-amt{text-align:center; font-size:22px; font-weight:800; margin-bottom:16px;}
+.receipt-line{display:flex; justify-content:space-between; font-size:11.5px; padding:5px 0; border-bottom:1px dashed var(--line);}
+.receipt-line span:first-child{color:var(--muted);}
+.perforation{height:18px; margin:6px -18px; background:
+  radial-gradient(circle 9px at 0 50%, transparent 9px, var(--white) 9.5px) left/18px 18px repeat-x,
+  radial-gradient(circle 9px at 18px 50%, var(--paper) 9px, transparent 9.5px);
+  position:relative;
+}
+.perforation::before,.perforation::after{content:""; position:absolute; top:8px; left:0; right:0; border-top:1px dashed var(--line);}
+.receipt-actions{display:flex; gap:8px; margin-top:16px;}
+
+@media print{
+  body *{visibility:hidden;}
+  .print-area, .print-area *{visibility:visible;}
+  .print-area{position:fixed; top:0; left:0; width:100%;}
+}
+
+/* ===== Responsive: real mobile viewport -> drop the device frame ===== */
+@media (max-width:480px){
+  body{padding:0; align-items:stretch; background:var(--paper);}
+  .device-shell{width:100%; height:100dvh; border-radius:0; padding:0; box-shadow:none;}
+  .device-shell::before{display:none;}
+  .device-notch{display:none;}
+  .app-screen{border-radius:0;}
+}
+@media (min-width:481px) and (max-width:900px){
+  body{padding:20px;}
+}
+
+/* small helper */
+.hidden{display:none !important;}
+.text-center{text-align:center;}
+.mt-8{margin-top:8px;} .mt-16{margin-top:16px;}
+</style>
+</head>
+<body>
+
+<div class="device-shell">
+  <div class="device-notch"></div>
+  <div class="app-screen" id="appScreen">
+
+    <div class="toast-stack" id="toastStack"></div>
+
+    <div class="statusbar">
+      <span id="clockLabel">09:41</span>
+      <div class="icons"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></div>
+    </div>
+
+    <div class="app-body" id="appBody">
+
+      <!-- ============ DASHBOARD ============ -->
+      <section class="view active" id="view-dashboard">
+        <div class="topbar">
+          <div>
+            <div class="greeting-name" id="greetingText">Halo, Dita 👋</div>
+            <div class="greeting-sub">Yuk selesaikan tagihanmu hari ini</div>
+          </div>
+          <div class="avatar-wrap">
+            <button class="icon-btn" id="themeToggleBtn" title="Ganti tema"><i class="fa-solid fa-moon"></i></button>
+            <div class="avatar">DR</div>
+          </div>
+        </div>
+
+        <div class="balance-card">
+          <div class="balance-label">Saldo BayarKita</div>
+          <div class="balance-amount" id="balanceAmount">Rp0</div>
+          <div class="balance-actions">
+            <button class="chip-btn" id="topupBtn"><i class="fa-solid fa-plus"></i> Top Up</button>
+            <button class="chip-btn" data-nav="riwayat"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat</button>
+          </div>
+        </div>
+
+        <div class="section-title"><h3>Akses Cepat</h3></div>
+        <div class="quick-grid">
+          <div class="quick-item" data-nav="tagihan" data-cat="pln"><div class="qi-ic" style="background:#F2B84B;"><i class="fa-solid fa-bolt"></i></div><span>Listrik</span></div>
+          <div class="quick-item" data-nav="tagihan" data-cat="pdam"><div class="qi-ic" style="background:#4AA3D9;"><i class="fa-solid fa-droplet"></i></div><span>PDAM</span></div>
+          <div class="quick-item" data-nav="tagihan" data-cat="internet"><div class="qi-ic" style="background:#8B6FE3;"><i class="fa-solid fa-wifi"></i></div><span>Internet</span></div>
+          <div class="quick-item" data-nav="tagihan" data-cat="seminar"><div class="qi-ic" style="background:#E36F9E;"><i class="fa-solid fa-ticket"></i></div><span>Seminar</span></div>
+          <div class="quick-item" data-nav="spp"><div class="qi-ic" style="background:#189B82;"><i class="fa-solid fa-graduation-cap"></i></div><span>SPP Kuliah</span></div>
+          <div class="quick-item" data-nav="pulsa"><div class="qi-ic" style="background:#D9634A;"><i class="fa-solid fa-mobile-screen"></i></div><span>Pulsa</span></div>
+          <div class="quick-item" data-nav="pulsa" data-mode="paket"><div class="qi-ic" style="background:#5B8DEF;"><i class="fa-solid fa-signal"></i></div><span>Paket Data</span></div>
+          <div class="quick-item" data-nav="riwayat"><div class="qi-ic" style="background:#7C8B87;"><i class="fa-solid fa-receipt"></i></div><span>Riwayat</span></div>
+        </div>
+
+        <div class="promo-banner">
+          <h4>Bebas Denda Telat!</h4>
+          <p>Bayar SPP sebelum tanggal 10 dan dapatkan cashback simulasi 2%.</p>
+          <i class="fa-solid fa-sack-dollar"></i>
+        </div>
+
+        <div class="section-title"><h3>Transaksi Terakhir</h3><span data-nav="riwayat">Lihat semua</span></div>
+        <div id="dashboardRecent"></div>
+      </section>
+
+      <!-- ============ BAYAR TAGIHAN ============ -->
+      <section class="view" id="view-tagihan">
+        <div class="topbar">
+          <div>
+            <div class="greeting-name">Bayar Tagihan</div>
+            <div class="greeting-sub">Listrik, PDAM, Internet &amp; Seminar</div>
+          </div>
+        </div>
+
+        <div class="chip-row" id="catChipRow">
+          <div class="cat-chip active" data-cat="pln"><i class="fa-solid fa-bolt"></i> Listrik</div>
+          <div class="cat-chip" data-cat="pdam"><i class="fa-solid fa-droplet"></i> PDAM</div>
+          <div class="cat-chip" data-cat="internet"><i class="fa-solid fa-wifi"></i> Internet</div>
+          <div class="cat-chip" data-cat="seminar"><i class="fa-solid fa-ticket"></i> Seminar</div>
+        </div>
+
+        <div class="field" id="tagihanIdField">
+          <label id="tagihanIdLabel">Nomor Pelanggan (ID Pelanggan)</label>
+          <input type="text" id="tagihanIdInput" placeholder="Contoh: 123456789012" inputmode="numeric">
+          <div class="err-msg" id="tagihanIdErr">Nomor tidak valid.</div>
+          <div class="hint" id="tagihanIdHint">Masukkan 8–12 digit angka.</div>
+        </div>
+
+        <button class="btn btn-primary" id="cekTagihanBtn"><i class="fa-solid fa-magnifying-glass"></i> Cek Tagihan</button>
+
+        <div id="tagihanResultWrap" class="mt-16 hidden"></div>
+      </section>
+
+      <!-- ============ SPP ============ -->
+      <section class="view" id="view-spp">
+        <div class="topbar">
+          <div>
+            <div class="greeting-name">Biaya Kuliah / SPP</div>
+            <div class="greeting-sub">Cek &amp; bayar cicilan semester</div>
+          </div>
+        </div>
+
+        <div class="tab-toggle">
+          <div class="tab-toggle-item active" data-spptab="nim">Cari via NIM</div>
+          <div class="tab-toggle-item" data-spptab="kode">Cari via No. Tagihan</div>
+        </div>
+
+        <div id="sppPanelNim">
+          <div class="field">
+            <label>Nomor Induk Mahasiswa (NIM)</label>
+            <input type="text" id="nimInput" placeholder="Contoh: 202310001" inputmode="numeric">
+            <div class="err-msg" id="nimErr">NIM harus terdiri dari angka (9–12 digit).</div>
+          </div>
+          <button class="btn btn-primary" id="cekNimBtn"><i class="fa-solid fa-magnifying-glass"></i> Lihat Tagihan Semester</button>
+          <div id="sppListWrap" class="mt-16 hidden"></div>
+        </div>
+
+        <div id="sppPanelKode" class="hidden">
+          <div class="field">
+            <label>Kode / No. Tagihan</label>
+            <input type="text" id="kodeInput" placeholder="Contoh: 986248962486438" inputmode="numeric">
+            <div class="err-msg" id="kodeErr">Kode tagihan tidak ditemukan.</div>
+          </div>
+          <button class="btn btn-primary" id="cekKodeBtn"><i class="fa-solid fa-magnifying-glass"></i> Cek Kode Tagihan</button>
+          <div id="kodeResultWrap" class="mt-16 hidden"></div>
+        </div>
+      </section>
+
+      <!-- ============ PULSA ============ -->
+      <section class="view" id="view-pulsa">
+        <div class="topbar">
+          <div>
+            <div class="greeting-name">Isi Pulsa &amp; Paket Data</div>
+            <div class="greeting-sub">Semua provider, sekali klik</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Nomor HP</label>
+          <input type="text" id="phoneInput" placeholder="08xxxxxxxxxx" inputmode="numeric">
+          <div class="err-msg" id="phoneErr">Nomor HP harus 10–13 digit dan diawali 08.</div>
+          <div class="hint" id="providerDetect"></div>
+        </div>
+
+        <div class="section-title"><h3>Pilih Provider</h3></div>
+        <div class="provider-grid" id="providerGrid"></div>
+
+        <div class="tab-toggle">
+          <div class="tab-toggle-item active" data-pulsatab="pulsa">Pulsa</div>
+          <div class="tab-toggle-item" data-pulsatab="paket">Paket Data</div>
+        </div>
+
+        <div id="pulsaPanelNominal">
+          <div class="nominal-grid" id="nominalGrid"></div>
+          <div class="field mt-8">
+            <label>Atau nominal lain</label>
+            <input type="text" id="customNominal" placeholder="Contoh: 75000" inputmode="numeric">
+          </div>
+        </div>
+
+        <div id="pulsaPanelPaket" class="hidden"></div>
+
+        <button class="btn btn-primary mt-16" id="cekPulsaBtn"><i class="fa-solid fa-arrow-right"></i> Lanjutkan</button>
+
+        <div id="pulsaPreviewWrap" class="mt-16 hidden"></div>
+      </section>
+
+      <!-- ============ RIWAYAT ============ -->
+      <section class="view" id="view-riwayat">
+        <div class="topbar">
+          <div>
+            <div class="greeting-name">Riwayat Transaksi</div>
+            <div class="greeting-sub" id="riwayatCount">0 transaksi</div>
+          </div>
+          <button class="icon-btn" id="clearHistoryBtn" title="Hapus riwayat"><i class="fa-solid fa-trash"></i></button>
+        </div>
+
+        <div class="filter-row">
+          <select id="filterType">
+            <option value="all">Semua Jenis</option>
+            <option value="pln">Listrik</option>
+            <option value="pdam">PDAM</option>
+            <option value="internet">Internet</option>
+            <option value="seminar">Seminar</option>
+            <option value="spp">SPP</option>
+            <option value="pulsa">Pulsa/Paket</option>
+          </select>
+          <select id="filterStatus">
+            <option value="all">Semua Status</option>
+            <option value="success">Berhasil</option>
+            <option value="pending">Diproses</option>
+          </select>
+        </div>
+
+        <div id="historyList"></div>
+      </section>
+
+    </div><!-- /app-body -->
+
+    <!-- ===== Bottom nav ===== -->
+    <div class="bottom-nav">
+      <button class="nav-item active" data-nav="dashboard"><i class="fa-solid fa-house"></i><span>Beranda</span></button>
+      <button class="nav-item" data-nav="tagihan"><i class="fa-solid fa-file-invoice"></i><span>Tagihan</span></button>
+      <button class="nav-item" data-nav="spp"><i class="fa-solid fa-graduation-cap"></i><span>SPP</span></button>
+      <button class="nav-item" data-nav="pulsa"><i class="fa-solid fa-mobile-screen"></i><span>Pulsa</span></button>
+      <button class="nav-item" data-nav="riwayat"><i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat</span></button>
+    </div>
+
+    <!-- ===== Modal overlay (payment method + confirm + receipt) ===== -->
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal-sheet" id="modalSheet"></div>
+    </div>
+
+    <!-- ===== Loading overlay ===== -->
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="spinner"></div>
+      <p id="loadingText">Memproses...</p>
+    </div>
+
+  </div><!-- /app-screen -->
+</div><!-- /device-shell -->
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
